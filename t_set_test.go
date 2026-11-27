@@ -59,7 +59,7 @@ func db0() *redisDb { return &server.db[0] }
 
 /* ============================ SADD / SCARD / SISMEMBER ============================ */
 
-// 基本正向:整数成员走 intset,SADD 返回新增数,SCARD/SISMEMBER 正确
+// 基本正向:SADD 返回新增数,SCARD/SISMEMBER 正确
 func TestSet_SADD_Basic(t *testing.T) {
 	setupSetTest()
 
@@ -100,55 +100,95 @@ func TestRedisCompat_SADD_Dedup(t *testing.T) {
 	}
 }
 
-// 编码升级:intset 插入非整数成员 → 自动转 HT,后续操作仍正确
-func TestSet_EncodingUpgrade_NonInteger(t *testing.T) {
+// 数字和普通字符串成员统一使用哈希表
+func TestSet_SADD_MixedMembers(t *testing.T) {
 	setupSetTest()
 
-	// 先建 intset(整数 1)
 	c, _ := newSetClient(db0(), "SADD", "k", "1")
 	saddCommand(c)
 	o := lookupKeyWrite(db0(), c.argv[1])
-	if o.encoding != REDIS_ENCODING_INTSET {
-		t.Fatalf("初始应为 INTSET, 实际 %d", o.encoding)
+	if o.encoding != REDIS_ENCODING_HT {
+		t.Fatalf("数字成员应使用 HT, 实际 %d", o.encoding)
 	}
 
-	// 插入非整数 → 升级为 HT
 	c2, _ := newSetClient(db0(), "SADD", "k", "abc")
 	saddCommand(c2)
 	o = lookupKeyWrite(db0(), c.argv[1])
 	if o.encoding != REDIS_ENCODING_HT {
-		t.Fatalf("插入非整数后应为 HT, 实际 %d", o.encoding)
+		t.Fatalf("插入字符串后应为 HT, 实际 %d", o.encoding)
 	}
 
-	// 升级后整数成员 1 仍在(跨编码成员判定一致)
 	c3, mc3 := newSetClient(db0(), "SISMEMBER", "k", "1")
 	sismemberCommand(c3)
 	if !strings.Contains(reply(mc3), ":1\r\n") {
-		t.Errorf("升级后整数成员 1 应仍存在")
+		t.Errorf("数字成员 1 应仍存在")
 	}
 	c4, mc4 := newSetClient(db0(), "SISMEMBER", "k", "abc")
 	sismemberCommand(c4)
 	if !strings.Contains(reply(mc4), ":1\r\n") {
-		t.Errorf("升级后字符串成员 abc 应存在")
+		t.Errorf("字符串成员 abc 应存在")
 	}
 }
 
-// 编码升级:元素数超过 512 阈值 → intset 转 HT
-func TestSet_EncodingUpgrade_Threshold(t *testing.T) {
+func TestSet_SADD_LargeSet(t *testing.T) {
 	setupSetTest()
 
-	o := setTypeCreate(createStringObjectFromString("1"))
-	dbAdd(db0(), createStringObjectFromString("k"), o)
-
-	for i := 1; i <= 513; i++ {
-		member := createStringObjectFromString(strconv.Itoa(i))
-		setTypeAdd(o, member)
+	args := []string{"SADD", "k"}
+	for i := 1; i <= 1024; i++ {
+		args = append(args, strconv.Itoa(i))
 	}
+	c, mc := newSetClient(db0(), args...)
+	saddCommand(c)
+	if got := reply(mc); got != ":1024\r\n" {
+		t.Fatalf("SADD 应新增 1024 个成员, 实际 %q", got)
+	}
+	o := lookupKeyRead(db0(), c.argv[1])
 	if o.encoding != REDIS_ENCODING_HT {
-		t.Fatalf("超过 512 阈值应升级为 HT, 实际 %d", o.encoding)
+		t.Fatalf("大集合应使用 HT, 实际 %d", o.encoding)
 	}
-	if got := setTypeSize(o); got != 513 {
-		t.Errorf("元素数 = %d, want 513", got)
+	if got := setTypeSize(o); got != 1024 {
+		t.Errorf("元素数 = %d, want 1024", got)
+	}
+	for i := 1; i <= 1024; i++ {
+		if !setTypeIsMember(o, createStringObjectFromString(strconv.Itoa(i))) {
+			t.Fatalf("集合缺少成员 %d", i)
+		}
+	}
+}
+
+func TestRedisCompat_SADD_NumericStringsDistinct(t *testing.T) {
+	setupSetTest()
+
+	members := []string{"1", "01", "+1", "0", "-0", "9223372036854775807", "-9223372036854775808", "9223372036854775808"}
+	args := append([]string{"SADD", "k"}, members...)
+	c, mc := newSetClient(db0(), args...)
+	saddCommand(c)
+	if got := reply(mc); got != ":8\r\n" {
+		t.Fatalf("不同字节的数字字符串应独立存储, 实际 %q", got)
+	}
+
+	c, mc = newSetClient(db0(), "SMEMBERS", "k")
+	smembersCommand(c)
+	if got := reply(mc); !strings.HasPrefix(got, "*8\r\n") {
+		t.Fatalf("SMEMBERS 应返回 8 个成员, 实际 %q", got)
+	}
+	for _, member := range members {
+		if !bulkContains(reply(mc), member) {
+			t.Errorf("SMEMBERS 缺少原始成员 %q", member)
+		}
+	}
+
+	c, mc = newSetClient(db0(), "SREM", "k", "01")
+	sremCommand(c)
+	if got := reply(mc); got != ":1\r\n" {
+		t.Fatalf("SREM 01 应删除一个成员, 实际 %q", got)
+	}
+	for _, member := range []string{"1", "+1"} {
+		c, mc = newSetClient(db0(), "SISMEMBER", "k", member)
+		sismemberCommand(c)
+		if got := reply(mc); got != ":1\r\n" {
+			t.Errorf("删除 01 不应影响 %q, 实际 %q", member, got)
+		}
 	}
 }
 
@@ -302,7 +342,7 @@ func mustSCARD(key string) int64 {
 
 /* ============================ SINTER ============================ */
 
-// 基本交集(整数源集合,触发 intset 编码 —— 也是 isMemberOfAll 修复的回归点)
+// 数字成员集合的基本交集
 func TestSet_SINTER_Basic(t *testing.T) {
 	setupSetTest()
 	newSetClientRun := func(args ...string) (*redisClient, *mockConn) {
@@ -328,12 +368,12 @@ func TestSet_SINTER_Basic(t *testing.T) {
 	}
 }
 
-// 混合编码交集:intset 源 ∩ HT 源(验证 setTypeIsMember 跨编码分发)
-func TestSet_SINTER_MixedEncoding(t *testing.T) {
+// 数字成员集合与混合成员集合的交集
+func TestSet_SINTER_MixedMembers(t *testing.T) {
 	setupSetTest()
 	run := func(args ...string) (*redisClient, *mockConn) { return newSetClient(db0(), args...) }
 
-	// a = intset(纯整数),b = HT(含非整数 "x")
+	// a 只含数字成员,b 同时包含数字和普通字符串
 	c, _ := run("SADD", "a", "1", "2", "3")
 	saddCommand(c)
 	c, _ = run("SADD", "b", "x", "2", "3")
@@ -343,7 +383,7 @@ func TestSet_SINTER_MixedEncoding(t *testing.T) {
 	sinterCommand(c)
 	r := reply(mc)
 	if !strings.HasPrefix(r, "*2\r\n") {
-		t.Fatalf("混合编码 SINTER 元素数应为 2, 实际 %q", r)
+		t.Fatalf("混合成员 SINTER 元素数应为 2, 实际 %q", r)
 	}
 	if !bulkContains(r, "2") || !bulkContains(r, "3") {
 		t.Errorf("应含 2 和 3, 实际 %q", r)

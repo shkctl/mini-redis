@@ -61,7 +61,6 @@ const (
 	REDIS_ENCODING_ZIPMAP     = 3 /* Encoded as zipmap */
 	REDIS_ENCODING_LINKEDLIST = 4 /* Encoded as regular linked list */
 	REDIS_ENCODING_ZIPLIST    = 5 /* Encoded as ziplist */
-	REDIS_ENCODING_INTSET     = 6 /* Encoded as intset */
 	REDIS_ENCODING_SKIPLIST   = 7 /* Encoded as skiplist */
 	REDIS_ENCODING_EMBSTR     = 8 /* Embedded sds string encoding */
 

@@ -5,10 +5,7 @@ import (
 )
 
 /* ============================ setType 抽象层 ============================
- * 命令处理函数只调用本层 API,永远不直接触碰 intset 或底层 map。
- * HT 编码用 Go map[string]struct{} —— 集合元素无值,struct{} 零开销;
- * 且 map 的桶式布局 cache 局部性好,贴合 Redis 读多/扫描多的负载。
- * 这是 Set 类型"双编码"对上层透明的关键(策略模式)。
+ * 集合统一使用 Go map[string]struct{},命令处理函数通过本层 API 操作成员。
  */
 
 /* createSetObject 创建一个 HT 编码(哈希表)的空集合对象 */
@@ -18,22 +15,6 @@ func createSetObject() *robj {
 	o := createObject(REDIS_SET, &i)
 	o.encoding = REDIS_ENCODING_HT
 	return o
-}
-
-/* setObjectGetIntegerValue 尝试从成员 robj 中取出 int64。
- * 成员可能是 EMBSTR 字符串(ptr 为 string)或 INT 编码整数(ptr 为 int64)。
- * 成功返回 (值, true);否则 (0, false)。
- */
-func setObjectGetIntegerValue(o *robj) (int64, bool) {
-	switch v := (*o.ptr).(type) {
-	case int64:
-		return v, true
-	case string:
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return n, true
-		}
-	}
-	return 0, false
 }
 
 /* setMemberKey 取成员对应的字符串键(HT 编码下用作 map key)。
@@ -50,143 +31,66 @@ func setMemberKey(value *robj) string {
 	return ""
 }
 
-/* setTypeCreate 按首个成员类型选择初始编码:
- * 整数 → intset(紧凑);非整数 → HT。
- * 与 Redis setTypeCreate 一致,避免"先建 intset 又立刻升级"的无谓开销。
- */
-func setTypeCreate(value *robj) *robj {
-	if _, ok := setObjectGetIntegerValue(value); ok {
-		return createIntsetObject()
-	}
-	return createSetObject()
-}
-
-/* setTypeAdd 向集合添加成员,返回 1=新增 0=已存在。
- * 内部处理编码升级:intset 下若成员非整数、或元素数超阈值,自动转 HT。
- */
+/* setTypeAdd 向集合添加成员,返回 1=新增 0=已存在。 */
 func setTypeAdd(subject *robj, value *robj) int {
-	if subject.encoding == REDIS_ENCODING_HT {
-		m := (*subject.ptr).(map[string]struct{})
-		key := setMemberKey(value)
-		if _, exists := m[key]; exists {
-			return 0
-		}
-		m[key] = struct{}{}
-		return 1
+	m := (*subject.ptr).(map[string]struct{})
+	key := setMemberKey(value)
+	if _, exists := m[key]; exists {
+		return 0
 	}
-
-	/* intset 编码 */
-	if llval, ok := setObjectGetIntegerValue(value); ok {
-		is := (*subject.ptr).(*intset)
-		added := intsetAdd(is, llval)
-		// 元素数超过阈值 → 升级成 HT
-		if added == 1 && is.length > REDIS_SET_MAX_INTSET_ENTRIES {
-			setTypeConvert(subject)
-		}
-		return added
-	}
-
-	/* 成员非整数,intset 容不下 → 先整体转 HT,再走 HT 分支插入 */
-	setTypeConvert(subject)
-	return setTypeAdd(subject, value)
+	m[key] = struct{}{}
+	return 1
 }
 
 /* setTypeRemove 从集合删除成员,返回 1=删除 0=不存在 */
 func setTypeRemove(subject *robj, value *robj) int {
-	if subject.encoding == REDIS_ENCODING_HT {
-		m := (*subject.ptr).(map[string]struct{})
-		key := setMemberKey(value)
-		if _, exists := m[key]; !exists {
-			return 0
-		}
-		delete(m, key)
-		return 1
+	m := (*subject.ptr).(map[string]struct{})
+	key := setMemberKey(value)
+	if _, exists := m[key]; !exists {
+		return 0
 	}
-	/* intset:非整数成员不可能存在 */
-	if llval, ok := setObjectGetIntegerValue(value); ok {
-		is := (*subject.ptr).(*intset)
-		return intsetRemove(is, llval)
-	}
-	return 0
+	delete(m, key)
+	return 1
 }
 
 /* setTypeIsMember 判断成员是否存在 */
 func setTypeIsMember(subject *robj, value *robj) bool {
-	if subject.encoding == REDIS_ENCODING_HT {
-		m := (*subject.ptr).(map[string]struct{})
-		_, exists := m[setMemberKey(value)]
-		return exists
-	}
-	if llval, ok := setObjectGetIntegerValue(value); ok {
-		is := (*subject.ptr).(*intset)
-		found, _ := intsetSearch(is, llval)
-		return found
-	}
-	return false
+	m := (*subject.ptr).(map[string]struct{})
+	_, exists := m[setMemberKey(value)]
+	return exists
 }
 
 /* setTypeSize 返回元素个数 */
 func setTypeSize(subject *robj) int64 {
-	if subject.encoding == REDIS_ENCODING_HT {
-		m := (*subject.ptr).(map[string]struct{})
-		return int64(len(m))
-	}
-	is := (*subject.ptr).(*intset)
-	return int64(is.length)
+	m := (*subject.ptr).(map[string]struct{})
+	return int64(len(m))
 }
 
 /* setTypeRandomElement 随机返回一个成员(SPOP 用)。
  * HT 下复用 Go map 迭代的随机起始序(贴近 Redis 随机语义)。
  */
 func setTypeRandomElement(subject *robj) (*robj, bool) {
-	if subject.encoding == REDIS_ENCODING_HT {
-		m := (*subject.ptr).(map[string]struct{})
-		for k := range m {
-			s := k
-			return createStringObject(&s, len(s)), true
-		}
-		return nil, false
-	}
-	is := (*subject.ptr).(*intset)
-	if v, ok := intsetRandom(is); ok {
-		s := strconv.FormatInt(v, 10)
+	m := (*subject.ptr).(map[string]struct{})
+	for k := range m {
+		s := k
 		return createStringObject(&s, len(s)), true
 	}
 	return nil, false
 }
 
-/* setTypeConvert 将集合从 intset 整体升级为 HT(map)编码(单向)。 */
-func setTypeConvert(subject *robj) {
-	if subject.encoding != REDIS_ENCODING_INTSET {
-		return
-	}
-	is := (*subject.ptr).(*intset)
-	m := make(map[string]struct{}, is.length)
-	for i := 0; i < is.length; i++ {
-		m[strconv.FormatInt(intsetGet(is, i), 10)] = struct{}{}
-	}
-	newPtr := interface{}(m)
-	subject.ptr = &newPtr
-	subject.encoding = REDIS_ENCODING_HT
-}
-
 /* --- 迭代器(SMEMBERS / 集合运算用)--- */
 
 type setTypeIterator struct {
-	subject *robj
-	htKeys  []string // HT 模式:预先快照的 key 列表
-	htIdx   int
-	isIdx   int // intset 模式:数组游标
+	htKeys []string // 预先快照的 key 列表
+	htIdx  int
 }
 
 func setTypeInitIterator(subject *robj) *setTypeIterator {
-	it := &setTypeIterator{subject: subject}
-	if subject.encoding == REDIS_ENCODING_HT {
-		m := (*subject.ptr).(map[string]struct{})
-		it.htKeys = make([]string, 0, len(m))
-		for k := range m {
-			it.htKeys = append(it.htKeys, k)
-		}
+	it := &setTypeIterator{}
+	m := (*subject.ptr).(map[string]struct{})
+	it.htKeys = make([]string, 0, len(m))
+	for k := range m {
+		it.htKeys = append(it.htKeys, k)
 	}
 	return it
 }
@@ -194,21 +98,11 @@ func setTypeInitIterator(subject *robj) *setTypeIterator {
 func setTypeReleaseIterator(it *setTypeIterator) {}
 
 func setTypeNext(it *setTypeIterator) (*robj, bool) {
-	if it.subject.encoding == REDIS_ENCODING_HT {
-		if it.htIdx >= len(it.htKeys) {
-			return nil, false
-		}
-		s := it.htKeys[it.htIdx]
-		it.htIdx++
-		return createStringObject(&s, len(s)), true
-	}
-	is := (*it.subject.ptr).(*intset)
-	if it.isIdx >= is.length {
+	if it.htIdx >= len(it.htKeys) {
 		return nil, false
 	}
-	v := intsetGet(is, it.isIdx)
-	it.isIdx++
-	s := strconv.FormatInt(v, 10)
+	s := it.htKeys[it.htIdx]
+	it.htIdx++
 	return createStringObject(&s, len(s)), true
 }
 
@@ -241,9 +135,9 @@ func saddCommand(c *redisClient) {
 	if set != nil && checkType(c, set, REDIS_SET) {
 		return
 	}
-	// 不存在则按首个成员类型选择初始编码
+	// 不存在则创建哈希表集合
 	if set == nil {
-		set = setTypeCreate(c.argv[2])
+		set = createSetObject()
 		dbAdd(c.db, c.argv[1], set)
 	}
 
@@ -418,8 +312,6 @@ func isMemberOfAll(sets []*robj, skipIdx int, ele *robj) bool {
 		if i == skipIdx {
 			continue // 跳过驱动集合自身(它必然含 ele)
 		}
-		// 用 setTypeIsMember 而非直接断言 map —— 否则源集合为 intset 编码时会 panic。
-		// 抽象层会按 encoding 自动分发(HT→map 查找,intset→intsetSearch)。
 		if !setTypeIsMember(s, ele) {
 			return false // 短路:任一集合不含即淘汰
 		}
