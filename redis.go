@@ -48,7 +48,6 @@ const (
 	/* Object types */
 	REDIS_STRING = 0
 	REDIS_LIST   = 1
-	REDIS_SET    = 2
 	REDIS_ZSET   = 3
 	REDIS_HASH   = 4
 

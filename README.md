@@ -57,7 +57,6 @@ PONG
 - 完成有序集合ZADD、ZREM、ZRANGE、ZREVRANGE、ZRANGEBYSCORE等指令开发
 - 完成慢查询日志（Slowlog）功能，支持SLOWLOG GET/RESET/LEN指令
 - 完成SCAN指令开发，支持glob模式匹配与渐进式遍历
-- 完成集合SADD、SREM、SMEMBERS、SISMEMBER、SCARD、SPOP、SINTER(STORE)、SUNION(STORE)、SDIFF(STORE)等指令开发
 
 
 后续开发计划:
@@ -72,7 +71,6 @@ PONG
 + [x] 有序集合所有操作指令开发
 + [x] 慢查询日志（Slowlog）功能开发
 + [x] Scan 功能开发
-+ [x] 集合（Set）所有操作指令开发
 + [ ] `AOF`持久化和重载机制
 + [ ] `LRU`缓存置换算法
 + [ ] 性能压测
@@ -89,7 +87,6 @@ PONG
 - `db.go` : redis内存数据库
 - `dict.go` : 哈希对象操作实现（含渐进式 rehash 顺序迭代器）
 - `dict_test.go` : 字典测试单元
-- `dict_bench_test.go` : 字典与 Go map 性能对比基准测试
 - `networking.go` : 网络操作函数集
 - `object.go` : redis对象创建函数
 - `redis.conf` : 配置文件
@@ -99,8 +96,6 @@ PONG
 - `slowlog_test.go` : 慢查询日志测试单元
 - `t_hash.go` : 针对redis对象的哈希操作函数
 - `t_list.go` : 基于adlist双向链表对于redis对象的链表操作函数
-- `t_set.go` : 基于哈希表的集合操作函数实现
-- `t_set_test.go` : 集合测试单元
 - `t_zset.go` : 有序集合操作函数实现
 - `t_zset_test.go` : 有序集合测试单元
 - `util.go` : mini-redis工具类
@@ -144,8 +139,6 @@ mini-redis复刻Redis的INCR指令:<https://mp.weixin.qq.com/s/BwACqJvE8krYA-dgl
 基于 Claude Code 复刻 Redis 慢查询指令实践:<https://mp.weixin.qq.com/s/mt19kS8CMijuCukzCDkIxQ>
 
 mini-redis SCAN指令复刻：自底向上的工程方法论实践:<https://mp.weixin.qq.com/s/vlChmUNJ4lmRFIO6Dx98qA>
-
-聊一聊我是怎么审查 Claude Code 写的代码：记一次复刻 Redis Set 审查随笔:<https://mp.weixin.qq.com/s/rAK4T5N-BvFBuVMLGDc0Mw>
 
 ## 关于我
 

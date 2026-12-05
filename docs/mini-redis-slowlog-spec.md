@@ -1051,7 +1051,7 @@ func TestIntegration_FullWorkflow(t *testing.T) {
         {[]string{"GET", "key1"}, 2000, true},
         {[]string{"HSET", "hash", "field", "val"}, 800, false},
         {[]string{"HGETALL", "hash"}, 3000, true},
-        {[]string{"SMEMBERS", "set"}, 1500, true},
+        {[]string{"LRANGE", "list", "0", "-1"}, 1500, true},
     }
     
     for _, tt := range testCases {
@@ -1068,8 +1068,8 @@ func TestIntegration_FullWorkflow(t *testing.T) {
     entries := slowlogGet(10)
     
     cmd0 := (*entries[0].argv[0].ptr).(string)
-    if cmd0 != "SMEMBERS" {
-        t.Errorf("expected SMEMBERS first, got %s", cmd0)
+    if cmd0 != "LRANGE" {
+        t.Errorf("expected LRANGE first, got %s", cmd0)
     }
     
     cmd1 := (*entries[1].argv[0].ptr).(string)
