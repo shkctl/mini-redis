@@ -71,6 +71,7 @@ func intsetNew() *intset {
 	is := new(intset)
 	is.length = 0
 	is.encoding = INTSET_ENC_INT16
+	is.contents = make([]int16, 0)
 	return is
 }
 
@@ -79,15 +80,15 @@ func intsetLen(is *intset) int {
 }
 
 func intsetSearch(is *intset, value int64, pos *int) bool {
-	min := int(0)
-	max := int(is.length - 1)
-	mid := int(-1)
+	min := 0
+	max := is.length - 1
+	mid := -1
 
 	var cur int64
 
 	if is.length == 0 {
 		*pos = 0
-		return true
+		return false
 	}
 
 	if value < _intsetGetEncoded(is, 0, is.encoding) {
