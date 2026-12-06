@@ -1,0 +1,243 @@
+package main
+
+import (
+	"math"
+)
+
+const (
+	INTSET_ENC_INT16 = 2
+	INTSET_ENC_INT32 = 4
+	INTSET_ENC_INT64 = 8
+)
+
+type intset struct {
+	encoding uint8
+	length   int
+	contents any
+}
+
+func _intsetValueEncoding(v int64) uint8 {
+	if v < math.MinInt32 || v > math.MaxInt32 {
+		return INTSET_ENC_INT64
+	}
+
+	if v < math.MinInt16 || v > math.MaxInt16 {
+		return INTSET_ENC_INT32
+	}
+
+	return INTSET_ENC_INT16
+}
+
+func _intsetGetEncoded(is *intset, pos int, enc uint8) int64 {
+	var v64 int64
+	var v32 int32
+	var v16 int16
+
+	if enc == INTSET_ENC_INT64 {
+		v64 = is.contents.([]int64)[pos]
+		return v64
+	} else if enc == INTSET_ENC_INT32 {
+		v32 = is.contents.([]int32)[pos]
+		return int64(v32)
+	} else {
+		v16 = is.contents.([]int16)[pos]
+		return int64(v16)
+	}
+}
+
+func _intsetSet(is *intset, pos int, value int64) {
+	if is.encoding == INTSET_ENC_INT16 {
+		if pos == is.length {
+			is.contents = append(is.contents.([]int16), int16(value))
+			return
+		}
+		is.contents.([]int16)[pos] = int16(value)
+	} else if is.encoding == INTSET_ENC_INT32 {
+		if pos == is.length {
+			is.contents = append(is.contents.([]int32), int32(value))
+			return
+		}
+		is.contents.([]int32)[pos] = int32(value)
+	} else if is.encoding == INTSET_ENC_INT64 {
+		if pos == is.length {
+			is.contents = append(is.contents.([]int64), value)
+			return
+		}
+		is.contents.([]int64)[pos] = value
+	}
+}
+
+func intsetNew() *intset {
+	is := new(intset)
+	is.length = 0
+	is.encoding = INTSET_ENC_INT16
+	return is
+}
+
+func intsetLen(is *intset) int {
+	return is.length
+}
+
+func intsetSearch(is *intset, value int64, pos *int) bool {
+	min := int(0)
+	max := int(is.length - 1)
+	mid := int(-1)
+
+	var cur int64
+
+	if is.length == 0 {
+		*pos = 0
+		return true
+	}
+
+	if value < _intsetGetEncoded(is, 0, is.encoding) {
+		if pos != nil {
+			*pos = 0
+		}
+
+		return false
+	} else if value > _intsetGetEncoded(is, int(is.length-1), is.encoding) {
+		if pos != nil {
+
+			*pos = is.length
+		}
+		return false
+	}
+
+	for max >= min {
+		mid = (min + max) >> 1
+
+		cur = _intsetGetEncoded(is, mid, is.encoding)
+
+		if cur > value {
+			max = mid - 1
+		} else if cur < value {
+			mid = mid + 1
+		} else {
+			*pos = mid
+			return true
+		}
+	}
+
+	if pos != nil {
+		*pos = mid
+	}
+	return true
+
+}
+
+func intsetFind(is *intset, value int64) bool {
+	if _intsetValueEncoding(value) > is.encoding {
+		return false
+	}
+	return intsetSearch(is, value, nil)
+}
+
+func intsetUpgradeAndAdd(is *intset, value int64) *intset {
+	curenc := is.encoding
+	newenc := _intsetValueEncoding(value)
+	length := is.length
+	newLength := length + 1
+
+	var prepend int
+	if value < 0 {
+		prepend = 1
+	} else {
+		prepend = 0
+	}
+
+	is.encoding = newenc
+	var contents any
+
+	for length > 0 {
+		length = length - 1
+		if curenc == INTSET_ENC_INT16 {
+			contents = make([]int32, is.length+1)
+			contents.([]int32)[length+prepend] = int32(is.contents.([]int16)[length])
+		} else {
+			contents = make([]int64, is.length+1)
+			contents.([]int64)[length+prepend] = int64(is.contents.([]int32)[length])
+		}
+	}
+
+	is.contents = contents
+
+	if prepend == 1 {
+		_intsetSet(is, 0, value)
+	} else {
+		_intsetSet(is, newLength-1, value)
+	}
+
+	is.length = newLength
+	return is
+}
+
+func intsetAdd(is *intset, value int64, success *bool) *intset {
+	enc := _intsetValueEncoding(value)
+	var pos int
+
+	if success == nil {
+		success = new(bool)
+		*success = true
+	}
+
+	if enc > is.encoding {
+		intsetUpgradeAndAdd(is, value)
+	} else {
+		if intsetSearch(is, value, &pos) {
+			*success = false
+			return is
+		}
+	}
+
+	if pos < is.length {
+		intsetMoveTail(is, pos, pos+1)
+		_intsetSet(is, pos, value)
+	} else {
+		_intsetSet(is, pos, value)
+	}
+
+	is.length = is.length + 1
+	return is
+}
+
+func intsetMoveTail(is *intset, from int, to int) {
+	if is.encoding == INTSET_ENC_INT16 {
+		arr := is.contents.([]int16)
+		arr = append(arr, 0)
+		copy(arr[to:], arr[from:])
+	} else if is.encoding == INTSET_ENC_INT32 {
+		arr := is.contents.([]int32)
+		arr = append(arr, 0)
+		copy(arr[to:], arr[from:])
+	} else {
+		arr := is.contents.([]int64)
+		arr = append(arr, 0)
+		copy(arr[to:], arr[from:])
+	}
+}
+
+func intsetRemove(is *intset, value int64, success *bool) *intset {
+	enc := _intsetValueEncoding(value)
+
+	if success == nil {
+		success = new(bool)
+		*success = true
+	}
+
+	if enc > is.encoding {
+		*success = false
+		return is
+	}
+
+	var pos int
+	if intsetSearch(is, value, &pos) {
+		intsetMoveTail(is, pos+1, pos)
+		is.length = is.length - 1
+		return is
+	}
+
+	*success = false
+	return is
+
+}
