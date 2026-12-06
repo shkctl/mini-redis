@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestIntsetNew(t *testing.T) {
+func TestIntsetNewAndAdd(t *testing.T) {
 	is := intsetNew()
 
 	if is == nil {
@@ -23,7 +23,13 @@ func TestIntsetNew(t *testing.T) {
 	is = intsetAdd(is, 0, nil)
 
 	if intsetLen(is) != 1 {
-		log.Fatal("add failed ")
+		log.Fatal("intset add failed ")
+	}
+	success := false
+	is = intsetAdd(is, 1, &success)
+
+	if success == false || intsetLen(is) != 2 {
+		log.Fatal("intset add failed ")
 	}
 
 }

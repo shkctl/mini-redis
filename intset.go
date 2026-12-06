@@ -197,7 +197,7 @@ func intsetAdd(is *intset, value int64, success *bool) *intset {
 	} else {
 		_intsetSet(is, pos, value)
 	}
-
+	*success = true
 	is.length = is.length + 1
 	return is
 }
