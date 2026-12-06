@@ -32,4 +32,16 @@ func TestIntsetNewAndAdd(t *testing.T) {
 		log.Fatal("intset add failed ")
 	}
 
+	intsetAdd(is, 3, nil)
+
+	intsetAdd(is, 2, nil)
+
+	if intsetLen(is) != 4 ||
+		_intsetGetEncoded(is, 0, is.encoding) != 0 ||
+		_intsetGetEncoded(is, 1, is.encoding) != 1 ||
+		_intsetGetEncoded(is, 2, is.encoding) != 2 ||
+		_intsetGetEncoded(is, 3, is.encoding) != 3 {
+		log.Fatal("intset add failed ")
+	}
+
 }

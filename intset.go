@@ -99,7 +99,6 @@ func intsetSearch(is *intset, value int64, pos *int) bool {
 		return false
 	} else if value > _intsetGetEncoded(is, int(is.length-1), is.encoding) {
 		if pos != nil {
-
 			*pos = is.length
 		}
 		return false
@@ -113,17 +112,15 @@ func intsetSearch(is *intset, value int64, pos *int) bool {
 		if cur > value {
 			max = mid - 1
 		} else if cur < value {
-			mid = mid + 1
+			min = mid + 1
 		} else {
 			*pos = mid
 			return true
 		}
 	}
 
-	if pos != nil {
-		*pos = mid
-	}
-	return true
+	*pos = min
+	return false
 
 }
 
@@ -203,19 +200,28 @@ func intsetAdd(is *intset, value int64, success *bool) *intset {
 }
 
 func intsetMoveTail(is *intset, from int, to int) {
+
 	if is.encoding == INTSET_ENC_INT16 {
 		arr := is.contents.([]int16)
 		arr = append(arr, 0)
 		copy(arr[to:], arr[from:])
+
+		is.contents = arr
+
 	} else if is.encoding == INTSET_ENC_INT32 {
 		arr := is.contents.([]int32)
 		arr = append(arr, 0)
 		copy(arr[to:], arr[from:])
+
+		is.contents = arr
 	} else {
 		arr := is.contents.([]int64)
 		arr = append(arr, 0)
 		copy(arr[to:], arr[from:])
+
+		is.contents = arr
 	}
+
 }
 
 func intsetRemove(is *intset, value int64, success *bool) *intset {
