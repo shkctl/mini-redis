@@ -2,10 +2,11 @@ package main
 
 import (
 	"log"
+	"math"
 	"testing"
 )
 
-func TestIntsetNewAndAdd(t *testing.T) {
+func TestIntset(t *testing.T) {
 	is := intsetNew()
 
 	if is == nil {
@@ -41,6 +42,13 @@ func TestIntsetNewAndAdd(t *testing.T) {
 		_intsetGetEncoded(is, 1, is.encoding) != 1 ||
 		_intsetGetEncoded(is, 2, is.encoding) != 2 ||
 		_intsetGetEncoded(is, 3, is.encoding) != 3 {
+		log.Fatal("intset add failed ")
+	}
+
+	is = intsetAdd(is, math.MinInt32, nil)
+
+	if is.encoding != INTSET_ENC_INT32 ||
+		intsetLen(is) != 5 {
 		log.Fatal("intset add failed ")
 	}
 

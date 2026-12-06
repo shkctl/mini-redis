@@ -131,6 +131,22 @@ func intsetFind(is *intset, value int64) bool {
 	return intsetSearch(is, value, nil)
 }
 
+func intsetResize(is *intset, len int) *intset {
+	i := new(intset)
+
+	i.length = len
+	i.encoding = is.encoding
+
+	if is.encoding == INTSET_ENC_INT16 {
+		i.contents = make([]int16, is.length+1)
+	} else if is.encoding == INTSET_ENC_INT32 {
+		i.contents = make([]int32, is.length+1)
+	} else {
+		i.contents = make([]int64, is.length+1)
+	}
+	return i
+}
+
 func intsetUpgradeAndAdd(is *intset, value int64) *intset {
 	curenc := is.encoding
 	newenc := _intsetValueEncoding(value)
@@ -145,20 +161,15 @@ func intsetUpgradeAndAdd(is *intset, value int64) *intset {
 	}
 
 	is.encoding = newenc
-	var contents any
+
+	newIntset := intsetResize(is, is.length+1)
 
 	for length > 0 {
 		length = length - 1
-		if curenc == INTSET_ENC_INT16 {
-			contents = make([]int32, is.length+1)
-			contents.([]int32)[length+prepend] = int32(is.contents.([]int16)[length])
-		} else {
-			contents = make([]int64, is.length+1)
-			contents.([]int64)[length+prepend] = int64(is.contents.([]int32)[length])
-		}
+		_intsetSet(newIntset, length+prepend, _intsetGetEncoded(is, length, curenc))
 	}
 
-	is.contents = contents
+	is = newIntset
 
 	if prepend == 1 {
 		_intsetSet(is, 0, value)
@@ -180,7 +191,7 @@ func intsetAdd(is *intset, value int64, success *bool) *intset {
 	}
 
 	if enc > is.encoding {
-		intsetUpgradeAndAdd(is, value)
+		return intsetUpgradeAndAdd(is, value)
 	} else {
 		if intsetSearch(is, value, &pos) {
 			*success = false
