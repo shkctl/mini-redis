@@ -114,7 +114,9 @@ func intsetSearch(is *intset, value int64, pos *int) bool {
 		} else if cur < value {
 			min = mid + 1
 		} else {
-			*pos = mid
+			if pos != nil {
+				*pos = mid
+			}
 			return true
 		}
 	}

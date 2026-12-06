@@ -52,4 +52,23 @@ func TestIntset(t *testing.T) {
 		log.Fatal("intset add failed ")
 	}
 
+	is = intsetAdd(is, math.MaxInt64, nil)
+
+	if _intsetGetEncoded(is, intsetLen(is)-1, is.encoding) != math.MaxInt64 {
+		log.Fatal("intset add failed ")
+	}
+
+	intsetRemove(is, int64(591), nil)
+	intsetRemove(is, int64(0), nil)
+	intsetRemove(is, int64(1), nil)
+	intsetRemove(is, int64(2), nil)
+	intsetRemove(is, int64(3), nil)
+
+	if intsetLen(is) != 2 {
+		log.Fatal("intset remove failed")
+	}
+	if intsetFind(is, math.MaxInt64) == false {
+		log.Fatal("intset search failed")
+	}
+
 }
