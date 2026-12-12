@@ -171,12 +171,55 @@ func intsetResize(is *intset, len int) *intset {
 	return i
 }
 
+func intsetAdd(is *intset, value int64, success *bool) *intset {
+	//查询待插入函数的编码类型
+	enc := _intsetValueEncoding(value)
+	var pos int
+
+	if success == nil {
+		success = new(bool)
+		*success = true
+	}
+	//若编码类型大于当前数组集合,执行整数集合升级再插入
+	if enc > is.encoding {
+		return intsetUpgradeAndAdd(is, value)
+	} else { //反之二分搜索查看元素是否存在,若不存在基于pos执行插入
+		if intsetSearch(is, value, &pos) {
+			*success = false
+			return is
+		}
+	}
+	//若果pos小于既有容器范围,将pos位置所有元素往后移动一格,将目标元素插入
+	if pos < is.length {
+		intsetMoveTail(is, pos, pos+1)
+		_intsetSet(is, pos, value)
+	} else { //若大于容器长度,说明是插入一个最大值,直接追加到整数集合后面
+		_intsetSet(is, pos, value)
+	}
+
+	//更新处理结果指针和整数集合长度
+	*success = true
+	is.length = is.length + 1
+	return is
+}
+
+/*
+*
+
+	执行整数升级并插入
+*/
 func intsetUpgradeAndAdd(is *intset, value int64) *intset {
+	//记录当前编码类型
 	curenc := is.encoding
+	//记录最新编码类型
 	newenc := _intsetValueEncoding(value)
 	length := is.length
 	newLength := length + 1
 
+	/**
+	若value小于0,说明插入的是极小值,则prepend设置为1,告知后续逻辑,所有元素向后移动1格
+	反之说明是极大值,prepend设置为0,告知所有元素无需移动
+	*/
 	var prepend int
 	if value < 0 {
 		prepend = 1
@@ -185,52 +228,24 @@ func intsetUpgradeAndAdd(is *intset, value int64) *intset {
 	}
 
 	is.encoding = newenc
-
+	//创建一个全新的整数集合空间
 	newIntset := intsetResize(is, is.length+1)
 
+	//通过倒叙遍历,基于prepend将就有容器元素复制到新容器中
 	for length > 0 {
 		length = length - 1
 		_intsetSet(newIntset, length+prepend, _intsetGetEncoded(is, length, curenc))
 	}
-
+	//is指向新元素
 	is = newIntset
-
+	//插入目标元素
 	if prepend == 1 {
 		_intsetSet(is, 0, value)
 	} else {
 		_intsetSet(is, newLength-1, value)
 	}
-
+	//更新长度
 	is.length = newLength
-	return is
-}
-
-func intsetAdd(is *intset, value int64, success *bool) *intset {
-	enc := _intsetValueEncoding(value)
-	var pos int
-
-	if success == nil {
-		success = new(bool)
-		*success = true
-	}
-
-	if enc > is.encoding {
-		return intsetUpgradeAndAdd(is, value)
-	} else {
-		if intsetSearch(is, value, &pos) {
-			*success = false
-			return is
-		}
-	}
-
-	if pos < is.length {
-		intsetMoveTail(is, pos, pos+1)
-		_intsetSet(is, pos, value)
-	} else {
-		_intsetSet(is, pos, value)
-	}
-	*success = true
-	is.length = is.length + 1
 	return is
 }
 
@@ -266,13 +281,14 @@ func intsetRemove(is *intset, value int64, success *bool) *intset {
 		success = new(bool)
 		*success = true
 	}
-
+	//查看编码类型是否大于容器类型,若大于说明是无效删除,直接返回false
 	if enc > is.encoding {
 		*success = false
 		return is
 	}
 
 	var pos int
+	//基于二分搜索,定位pos,然后将pos+1及其之后的元素往前覆盖,起到删除效果
 	if intsetSearch(is, value, &pos) {
 		intsetMoveTail(is, pos+1, pos)
 		is.length = is.length - 1
