@@ -11,9 +11,9 @@ const (
 )
 
 type intset struct {
-	encoding uint8
-	length   int
-	contents any
+	encoding uint8 //编码类型
+	length   int   //整数集合的长度
+	contents any   //存放元素的容器
 }
 
 func _intsetValueEncoding(v int64) uint8 {
@@ -67,14 +67,24 @@ func _intsetSet(is *intset, pos int, value int64) {
 	}
 }
 
+/*
+*
+初始化整数集合
+*/
 func intsetNew() *intset {
+	//创建整数集合指针
 	is := new(intset)
+	//初始化长度为0
 	is.length = 0
+	//默认整数集合采用2字节整数类型
 	is.encoding = INTSET_ENC_INT16
+	//初始化数组
 	is.contents = make([]int16, 0)
+	//返回指针
 	return is
 }
 
+// 返回整数集合的元素数
 func intsetLen(is *intset) int {
 	return is.length
 }
