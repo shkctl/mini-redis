@@ -95,12 +95,18 @@ func intsetSearch(is *intset, value int64, pos *int) bool {
 	mid := -1
 
 	var cur int64
-
+	/**
+		fail fast机制,如果没有任何元素,直接设置pos为0,告知外部可操作空间为0
+	    并返回false说明查询元素不存在
+	*/
 	if is.length == 0 {
 		*pos = 0
 		return false
 	}
-
+	/**
+	第2个fail fast机制,如果查询元素小于容器极小值,或者大于极大值,则返回0或者length-1
+	并返回false告知外部元素不存在
+	*/
 	if value < _intsetGetEncoded(is, 0, is.encoding) {
 		if pos != nil {
 			*pos = 0
@@ -113,7 +119,7 @@ func intsetSearch(is *intset, value int64, pos *int) bool {
 		}
 		return false
 	}
-
+	//经典的二分查找
 	for max >= min {
 		mid = (min + max) >> 1
 
@@ -123,23 +129,29 @@ func intsetSearch(is *intset, value int64, pos *int) bool {
 			max = mid - 1
 		} else if cur < value {
 			min = mid + 1
-		} else {
+		} else { //若找到元素且pos不为空设置索引位置并返回true
 			if pos != nil {
 				*pos = mid
 			}
 			return true
 		}
 	}
-
+	//返回当前元素可插入位置min
 	*pos = min
 	return false
-
 }
 
+/*
+*
+
+	查看查询元素value是否存在
+*/
 func intsetFind(is *intset, value int64) bool {
+	//fail fast机制:如果查询元素大于容器当前编码,直接返回false,告知找不到元素
 	if _intsetValueEncoding(value) > is.encoding {
 		return false
 	}
+	//通过search函数检索元素是否存在
 	return intsetSearch(is, value, nil)
 }
 
