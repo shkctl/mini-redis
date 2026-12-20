@@ -137,13 +137,15 @@ func TestDictDelete(t *testing.T) {
 	printEntry((*ht.table)[0])
 
 	//17 12 9 都可以进行一次删除操作
-	dictDelete(d, "9")
+	nine := "9"
+	dictDelete(d, createStringObject(&nine, 1))
 	printEntry((*ht.table)[0])
 
 	if ht.used != 2 {
 		log.Fatal("delete fail ")
 	}
-	if dictDelete(d, "123123") != DICT_ERR {
+	none := "123123"
+	if dictDelete(d, createStringObject(&none, 4)) != DICT_ERR {
 		log.Fatal("delete fail ")
 	}
 
@@ -184,4 +186,42 @@ func TestDictRehash(t *testing.T) {
 			t.Fatalf("rehash fail: key %q not found", key)
 		}
 	}
+}
+
+func TestDictReSize(t *testing.T) {
+	d := dictCreate(&dbDictType, nil)
+
+	for i := 0; i < 100; i++ {
+		k := strconv.Itoa(i)
+		dictAdd(d, createStringObject(&k, 1), nil)
+	}
+
+	size := dictSlots(d)
+	used := dictSize(d)
+
+	fmt.Printf("size: %d  used: %d\n", size, used)
+
+	if htNeedsResize(d) == true {
+		log.Fatal("resize logic error ")
+	}
+	//执行删除,所有剩余元素将被驱逐到 ht[0]中
+	for i := 0; i < 90; i++ {
+		k := strconv.Itoa(i)
+		if dictDelete(d, createStringObject(&k, 1)) != DICT_OK {
+			log.Fatal("dict key delete error")
+		}
+	}
+
+	if htNeedsResize(d) == false ||
+		d.ht[1].table != nil {
+		log.Fatal("dict rehash step error")
+	}
+	expectSize := _dictNextPower(d.ht[0].used)
+
+	dictResize(d)
+
+	if d.ht[1].size != expectSize {
+		log.Fatalf("dictResize error expect rehash size:%d expectSize:%d", d.ht[1].size, expectSize)
+	}
+
 }

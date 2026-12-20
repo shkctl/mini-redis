@@ -1,11 +1,10 @@
 package main
 
-import ()
-
 /*Error codes */
 
 const C_OK = 0
 const C_ERR = -1
+const HASHTABLE_MIN_FILL = 10 /* Minimal hash table fill 10% */
 
 var dbDictType = dictType{
 	hashFunction:  dictSdsHash,

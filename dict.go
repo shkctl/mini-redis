@@ -7,7 +7,7 @@ import (
 const dict_hash_function_seed = 5381
 const DICT_OK = 0
 const DICT_ERR = 1
-const DICT_HT_INITIAL_SIZE = 4
+const DICT_HT_INITIAL_SIZE = 4 //字典数组空间初始化长度
 const dict_can_resize = 1
 const dict_force_resize_ratio = 5
 
@@ -66,6 +66,22 @@ type dictType struct {
 	keyCompare    func(privdata *interface{}, key1 string, key2 string) bool
 	keyDestructor func(privdata *interface{}, key *interface{})
 	valDestructor func(privdata *interface{}, obj *interface{})
+}
+
+/* ============================ 字典顺序迭代器 ============================
+ * 对应 Redis 的 dictGetIterator / dictNext / dictReleaseIterator。
+ * 跨越 ht[0] 与 ht[1] 两张表(渐进式 rehash 时元素分布其中)。
+ *
+ * 安全前提:迭代一个 dict 期间不能修改该 dict(否则 rehash 搬动 bucket 会
+ * 导致漏扫/重复)。本项目集合运算只读迭代源集合、写入独立的 result dict,
+ * 满足此前提,故无需 Redis 的 safe/fingerprint 引用计数机制。
+ */
+type dictIterator struct {
+	d     *dict
+	table int        // 当前所在表:0 或 1
+	index int64      // 当前 bucket 下标,首次调用前为 -1
+	entry *dictEntry // 当前正在返回的 entry
+	next  *dictEntry // entry 的后继(预先保存,避免迭代中被改链)
 }
 
 func dictCreate(typePtr *dictType, privDataPtr *interface{}) *dict {
@@ -156,12 +172,12 @@ func dictAddRaw(d *dict, k *robj) *dictEntry {
 	return entry
 }
 
-func dictDelete(ht *dict, key string) int {
+func dictDelete(ht *dict, key *robj) int {
 	return dictGenericDelete(ht, key, 0)
 }
 
 // 删除字典中的key
-func dictGenericDelete(d *dict, k string, nofree int) int {
+func dictGenericDelete(d *dict, k *robj, nofree int) int {
 	//若size为0则说明没有bucket还未初始化,直接返回错误
 	if d.ht[0].size == 0 {
 		return DICT_ERR
@@ -171,7 +187,8 @@ func dictGenericDelete(d *dict, k string, nofree int) int {
 		_dictRehashStep(d)
 	}
 	//哈希定位bucket
-	h := dictGenHashFunction(k, len(k))
+	key := (*k.ptr).(string)
+	h := dictGenHashFunction(key, len(key))
 	var preDe *dictEntry
 
 	for i := 0; i < 2; i++ {
@@ -179,12 +196,12 @@ func dictGenericDelete(d *dict, k string, nofree int) int {
 		he := (*(d.ht[i].table))[idx]
 		//遍历链表直到找到这个key
 		for he != nil {
-			if (*he.key.ptr).(string) == k {
+			if (*he.key.ptr).(string) == key {
 				//如果preDe非空则说明被删除元素he在中间,则将he前驱指向he后继
 				if preDe != nil {
 					preDe.next = he.next
 				} else { //否则说明被删除元素he是数组的第一个元素,则直接让数组的第一个元素为he的后继节点
-					(*(d.ht[0].table))[idx] = he.next
+					(*(d.ht[i].table))[idx] = he.next
 				}
 				//减少used告知数组减少一个元素
 				d.ht[i].used--
@@ -389,6 +406,7 @@ func dictExpand(d *dict, size uint64) int {
 		return DICT_OK
 	}
 	d.ht[1] = n
+	//标志渐进式哈希从0开始
 	d.rehashidx = 0
 
 	return DICT_OK
@@ -419,24 +437,40 @@ func dictGetVal(he *dictEntry) *robj {
 	return he.val
 }
 
+/*
+*
+返回当前字典的槽位总数,即底层实现两个的数组容量之和
+*/
+func dictSlots(d *dict) uint64 {
+	return d.ht[0].size + d.ht[1].size
+}
+
 func dictSize(d *dict) uint64 {
 	return d.ht[0].used + d.ht[1].used
 }
 
-/* ============================ 字典顺序迭代器 ============================
- * 对应 Redis 的 dictGetIterator / dictNext / dictReleaseIterator。
- * 跨越 ht[0] 与 ht[1] 两张表(渐进式 rehash 时元素分布其中)。
- *
- * 安全前提:迭代一个 dict 期间不能修改该 dict(否则 rehash 搬动 bucket 会
- * 导致漏扫/重复)。本项目集合运算只读迭代源集合、写入独立的 result dict,
- * 满足此前提,故无需 Redis 的 safe/fingerprint 引用计数机制。
- */
-type dictIterator struct {
-	d     *dict
-	table int        // 当前所在表:0 或 1
-	index int64      // 当前 bucket 下标,首次调用前为 -1
-	entry *dictEntry // 当前正在返回的 entry
-	next  *dictEntry // entry 的后继(预先保存,避免迭代中被改链)
+func htNeedsResize(d *dict) bool {
+	size := dictSlots(d)
+	used := dictSize(d)
+
+	return size > DICT_HT_INITIAL_SIZE &&
+		((used * 100 / size) < HASHTABLE_MIN_FILL)
+
+}
+
+func dictResize(d *dict) int {
+
+	if dictIsRehashing(d) {
+		return DICT_ERR
+	}
+
+	minimal := d.ht[0].used
+
+	if minimal < DICT_HT_INITIAL_SIZE {
+		minimal = DICT_HT_INITIAL_SIZE
+	}
+
+	return dictExpand(d, minimal)
 }
 
 func dictGetIterator(d *dict) *dictIterator {

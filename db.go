@@ -54,8 +54,8 @@ func expireIfNeeded(db *redisDb, key *robj) int {
 func dbDelete(db *redisDb, key *robj) {
 	//delete(db.expires, (*key.ptr).(string))
 	//delete(db.dict, (*key.ptr).(string))
-	dictDelete(&db.dict, (*key.ptr).(string))
-	dictDelete(&db.expires, (*key.ptr).(string))
+	dictDelete(&db.dict, key)
+	dictDelete(&db.expires, key)
 }
 
 func lookupKeyRead(db *redisDb, key *robj) *robj {
