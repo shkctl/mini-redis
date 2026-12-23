@@ -140,6 +140,8 @@ mini-redis复刻Redis的INCR指令:<https://mp.weixin.qq.com/s/BwACqJvE8krYA-dgl
 
 mini-redis SCAN指令复刻：自底向上的工程方法论实践:<https://mp.weixin.qq.com/s/vlChmUNJ4lmRFIO6Dx98qA>
 
+给认知做一次AI停电：用Go复刻Redis整数集合:<https://mp.weixin.qq.com/s/pTbQpu8SKmo08_bkaqnuDg>
+
 ## 关于我
 
 你好，我是 **SharkChili** ，禅与计算机程序设计艺术布道者，希望我的理念对您有所启发。
