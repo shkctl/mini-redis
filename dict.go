@@ -379,10 +379,10 @@ func dictRehash(d *dict, n int) int {
 
 }
 
-// 字典扩容
+// 字典扩容或缩容
 func dictExpand(d *dict, size uint64) int {
 	var n dictht
-	//获取实际空间
+	//基于插入size计算大于等于当前size的2的次幂
 	realSize := _dictNextPower(size)
 	//健壮性校验
 	if dictIsRehashing(d) || d.ht[0].used > size {
@@ -392,7 +392,7 @@ func dictExpand(d *dict, size uint64) int {
 	if realSize == d.ht[0].size {
 		return DICT_ERR
 	}
-
+	//基于最新元素大小创建数组n
 	n.size = realSize
 	n.sizemask = int(realSize - 1)
 	n.table = &[]*dictEntry{}
@@ -405,8 +405,13 @@ func dictExpand(d *dict, size uint64) int {
 		d.ht[0] = n
 		return DICT_OK
 	}
+	//数组1指向数组n
 	d.ht[1] = n
-	//标志渐进式哈希从0开始
+	/**
+	再哈希索引设置为0覆盖默认值-1,
+	告知后续操作当前需要再哈希迁移,
+	且从索引0开始迁移
+	*/
 	d.rehashidx = 0
 
 	return DICT_OK
@@ -415,11 +420,11 @@ func dictExpand(d *dict, size uint64) int {
 
 func _dictNextPower(size uint64) uint64 {
 	i := DICT_HT_INITIAL_SIZE
-
+	//超出上限则取上限
 	if size >= math.MaxInt64 {
 		return math.MaxInt64 + 1
 	}
-
+	//从初始化长度开始,通过<<1 即不断乘2 获取足够容纳元素的size
 	for true {
 		if uint64(i) >= size {
 			break
@@ -449,27 +454,37 @@ func dictSize(d *dict) uint64 {
 	return d.ht[0].used + d.ht[1].used
 }
 
+/*
+*
+判断当前使用的数组是否需要缩容
+*/
 func htNeedsResize(d *dict) bool {
+	//获取字典底层数组的长度总和
 	size := dictSlots(d)
+	//获取各个数组中元素的总和
 	used := dictSize(d)
-
+	/**
+	满足以下两个条件即判定可缩容
+	1.数组空间大于10(至少扩容过1次)
+	2. 空间使用率小于 10%
+	*/
 	return size > DICT_HT_INITIAL_SIZE &&
 		((used * 100 / size) < HASHTABLE_MIN_FILL)
 
 }
 
 func dictResize(d *dict) int {
-
+	//若处于渐进式哈希,则说明正处于再哈希状态,禁止本次的缩容操作
 	if dictIsRehashing(d) {
 		return DICT_ERR
 	}
-
+	//获取数组0,即当前
 	minimal := d.ht[0].used
-
+	//缩容后的数组空间至少为4 ,即二进制100
 	if minimal < DICT_HT_INITIAL_SIZE {
 		minimal = DICT_HT_INITIAL_SIZE
 	}
-
+	//执行expand获取缩容后的数组,并设置到ht[1]
 	return dictExpand(d, minimal)
 }
 
