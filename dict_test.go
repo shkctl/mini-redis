@@ -188,6 +188,10 @@ func TestDictRehash(t *testing.T) {
 	}
 }
 
+/*
+*
+测试动态缩容
+*/
 func TestDictReSize(t *testing.T) {
 	d := dictCreate(&dbDictType, nil)
 
@@ -211,15 +215,15 @@ func TestDictReSize(t *testing.T) {
 			log.Fatal("dict key delete error")
 		}
 	}
-
+	//判断是否准确触发缩容
 	if htNeedsResize(d) == false ||
 		d.ht[1].table != nil {
 		log.Fatal("dict rehash step error")
 	}
 	expectSize := _dictNextPower(d.ht[0].used)
-
+	//执行缩容
 	dictResize(d)
-
+	//查看缩容后的ht[1]数组容量是否为16
 	if d.ht[1].size != expectSize {
 		log.Fatalf("dictResize error expect rehash size:%d expectSize:%d", d.ht[1].size, expectSize)
 	}
