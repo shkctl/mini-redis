@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1912" viewBox="0 0 1200 956" role="img" aria-labelledby="t d"><title id="t">mini-redis 请求处理架构</title><desc id="d">每个连接由一个 goroutine 读取和解析请求，通过 commandCh 交给同一个 goroutine 串行执行。绿色路线表示 GET views，命中后向原连接写回结果。</desc>
+<rect x="0" y="0" width="1200" height="956" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<rect x="36" y="30" width="8" height="37" rx="3" fill="#007c70" stroke="none" stroke-width="1.5"/>
+<text x="60" y="59" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="700" font-size="34" fill="#152b48">mini-redis</text>
+<text x="288" y="59" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="31" fill="#152b48">请求处理架构</text>
+<path d="M674 49h35" fill="none" stroke="#007c70" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+<text x="721" y="56" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="20" fill="#007c70">GET views</text>
+<path d="M873 49h31" fill="none" stroke="#8296ac" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<text x="916" y="56" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="20" fill="#475e76">其他命令</text>
+<path d="M1038 49h34" fill="none" stroke="#bc6016" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6"/>
+<text x="1084" y="56" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="600" font-size="20" fill="#bc6016">响应</text>
+<path d="M34 89 H1164" fill="none" stroke="#d5dee8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="24" y="211" width="1102" height="145" rx="15" fill="#eff5fd" stroke="none" stroke-width="1.5"/>
+<rect x="24" y="482" width="1102" height="444" rx="15" fill="#f0f7f6" stroke="none" stroke-width="1.5"/>
+<text x="48" y="142" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="24" fill="#152b48">客户端</text>
+<text x="48" y="173" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="18" fill="#475e76">redis-cli</text>
+<text x="48" y="277" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="24" fill="#2b58a7">并发读取</text>
+<text x="48" y="308" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="18" fill="#475e76">client.go</text>
+<text x="48" y="408" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="24" fill="#152b48">请求交接</text>
+<text x="48" y="439" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="18" fill="#475e76">main.go</text>
+<text x="48" y="554" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="24" fill="#007c70">命令分发</text>
+<text x="48" y="585" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="18" fill="#475e76">redis.go</text>
+<text x="48" y="692" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="24" fill="#007c70">命令执行</text>
+<text x="48" y="723" text-anchor="start" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="18" fill="#475e76">command.go</text>
+<text x="48" y="856" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="23" fill="#007c70">GET 命中时</text>
+<text x="48" y="887" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="20" fill="#475e76">查询与回写</text>
+<rect x="224" y="116" width="272" height="62" rx="10" fill="#152b48" stroke="none" stroke-width="1.5"/>
+<path d="M245 139 l8 8 -8 8 M258 155h9" fill="none" stroke="#abc6ed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+<text x="372" y="155" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#ffffff">PING</text>
+<path d="M360 179V230" fill="none" stroke="#8296ac" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(360 235) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#8296ac"/>
+<rect x="224" y="236" width="272" height="95" rx="10" fill="#ffffff" stroke="#c7d4e0" stroke-width="1.6"/>
+<text x="360" y="273" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#2b58a7">goroutine A</text>
+<text x="360" y="309" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="20" fill="#475e76">读取请求，解析 RESP</text>
+<path d="M360 332V378" fill="none" stroke="#8296ac" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(360 383) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#8296ac"/>
+<rect x="224" y="666" width="272" height="68" rx="10" fill="#ffffff" stroke="#c7d4e0" stroke-width="1.6"/>
+<text x="360" y="707" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#152b48">pingCommand</text>
+<rect x="528" y="116" width="272" height="62" rx="10" fill="#152b48" stroke="none" stroke-width="1.5"/>
+<path d="M549 139 l8 8 -8 8 M562 155h9" fill="none" stroke="#abc6ed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+<text x="676" y="155" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#ffffff">SET name Tom</text>
+<path d="M664 179V230" fill="none" stroke="#8296ac" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(664 235) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#8296ac"/>
+<rect x="528" y="236" width="272" height="95" rx="10" fill="#ffffff" stroke="#c7d4e0" stroke-width="1.6"/>
+<text x="664" y="273" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#2b58a7">goroutine B</text>
+<text x="664" y="309" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="20" fill="#475e76">读取请求，解析 RESP</text>
+<path d="M664 332V378" fill="none" stroke="#8296ac" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(664 383) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#8296ac"/>
+<rect x="528" y="666" width="272" height="68" rx="10" fill="#ffffff" stroke="#c7d4e0" stroke-width="1.6"/>
+<text x="664" y="707" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#152b48">setCommand</text>
+<rect x="832" y="116" width="272" height="62" rx="10" fill="#007c70" stroke="none" stroke-width="1.5"/>
+<path d="M853 139 l8 8 -8 8 M866 155h9" fill="none" stroke="#acfae1" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+<text x="980" y="155" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#ffffff">GET views</text>
+<path d="M968 179V230" fill="none" stroke="#007c70" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(968 235) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<rect x="832" y="236" width="272" height="95" rx="10" fill="#e1f7f0" stroke="#059a89" stroke-width="2.3"/>
+<text x="968" y="273" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#007c70">goroutine C</text>
+<text x="968" y="309" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="20" fill="#007c70">读取请求，解析 RESP</text>
+<path d="M968 332V378" fill="none" stroke="#007c70" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(968 383) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<rect x="832" y="666" width="272" height="68" rx="10" fill="#e1f7f0" stroke="#059a89" stroke-width="2.3"/>
+<text x="968" y="707" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="650" font-size="22" fill="#007c70">getCommand</text>
+<rect x="224" y="384" width="880" height="62" rx="10" fill="#f6f9fc" stroke="#acbfd3" stroke-width="1.8"/>
+<text x="644" y="422" text-anchor="end" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="700" font-size="24" fill="#152b48">commandCh</text>
+<path d="M666 400v30" fill="none" stroke="#a3b6cb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+<text x="688" y="422" text-anchor="start" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="21" fill="#475e76">无缓冲通道</text>
+<path d="M664 447V497" fill="none" stroke="#007c70" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(664 502) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<rect x="224" y="503" width="880" height="110" rx="12" fill="#ffffff" stroke="#78b9af" stroke-width="2"/>
+<text x="664" y="542" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="25" fill="#152b48">单个 goroutine 串行执行命令</text>
+<text x="664" y="584" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="500" font-size="21" fill="#475e76">processCommand  查命令表、校验参数     →     call  调用命令处理函数</text>
+<path d="M664 614V639H372Q360 639 360 651V659" fill="none" stroke="#8296ac" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(360 665) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#8296ac"/>
+<path d="M664 639V660" fill="none" stroke="#8296ac" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(664 665) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#8296ac"/>
+<path d="M664 614V639H956Q968 639 968 651V659" fill="none" stroke="#007c70" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(968 665) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<path d="M968 735V757Q968 767 958 767H370Q360 767 360 777V790" fill="none" stroke="#007c70" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(360 796) rotate(0)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<rect x="224" y="797" width="272" height="105" rx="10" fill="#ffffff" stroke="#8ac9bc" stroke-width="1.8"/>
+<text x="360" y="831" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="21" fill="#007c70">检查键是否过期</text>
+<text x="360" y="861" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="600" font-size="20" fill="#152b48">expireIfNeeded</text>
+<text x="360" y="886" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="17" fill="#475e76">db.go</text>
+<path d="M497 850h21" fill="none" stroke="#007c70" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(527 850) rotate(-90)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<rect x="528" y="797" width="272" height="105" rx="10" fill="#ffffff" stroke="#8ac9bc" stroke-width="1.8"/>
+<text x="664" y="831" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="21" fill="#007c70">查询键对应的值</text>
+<text x="664" y="861" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="600" font-size="20" fill="#152b48">dictFind</text>
+<text x="664" y="886" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="17" fill="#475e76">dict.go</text>
+<path d="M801 850h21" fill="none" stroke="#007c70" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<path transform="translate(831 850) rotate(-90)" d="M -6 -10 L0 1 L6 -10 Z" fill="#007c70"/>
+<rect x="832" y="797" width="272" height="105" rx="10" fill="#ffffff" stroke="#8ac9bc" stroke-width="1.8"/>
+<text x="968" y="831" text-anchor="middle" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-weight="650" font-size="21" fill="#007c70">写回原连接</text>
+<text x="968" y="861" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="600" font-size="20" fill="#152b48">addReplyBulk</text>
+<text x="968" y="886" text-anchor="middle" font-family="Menlo,Consolas,'Liberation Mono',monospace" font-weight="400" font-size="17" fill="#475e76">networking.go</text>
+<path d="M1105 850H1144Q1156 850 1156 838V159 Q1156 147 1144 147H1111" fill="none" stroke="#bc6016" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7"/>
+<path transform="translate(1105 147) rotate(90)" d="M -6 -10 L0 1 L6 -10 Z" fill="#bc6016"/>
+</svg>
