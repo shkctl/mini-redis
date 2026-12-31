@@ -142,6 +142,9 @@ mini-redis SCAN指令复刻：自底向上的工程方法论实践:<https://mp.w
 
 给认知做一次AI停电：用Go复刻Redis整数集合:<https://mp.weixin.qq.com/s/pTbQpu8SKmo08_bkaqnuDg>
 
+古法程序员最后的狂欢:用 Go 复刻 Redis 字典缩容，看看内存省在哪儿
+:<https://mp.weixin.qq.com/s/tauoOGrqbx7EeJqWcTpUyg>
+
 ## 关于我
 
 你好，我是 **SharkChili** ，禅与计算机程序设计艺术布道者，希望我的理念对您有所启发。
