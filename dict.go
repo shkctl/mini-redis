@@ -8,8 +8,9 @@ const dict_hash_function_seed = 5381
 const DICT_OK = 0
 const DICT_ERR = 1
 const DICT_HT_INITIAL_SIZE = 4 //字典数组空间初始化长度
-const dict_can_resize = 1
 const dict_force_resize_ratio = 5
+
+var dict_can_resize = true
 
 /*
 *
@@ -125,7 +126,7 @@ func _dictExpandIfNeeded(d *dict) int {
 	}
 
 	if d.ht[0].used >= d.ht[0].size &&
-		(dict_can_resize == 1 || d.ht[0].used/d.ht[0].size > dict_force_resize_ratio) {
+		(dict_can_resize || d.ht[0].used/d.ht[0].size > dict_force_resize_ratio) {
 		dictExpand(d, d.ht[0].size<<1)
 	}
 	return DICT_OK
@@ -474,8 +475,8 @@ func htNeedsResize(d *dict) bool {
 }
 
 func dictResize(d *dict) int {
-	//若处于渐进式哈希,则说明正处于再哈希状态,禁止本次的缩容操作
-	if dictIsRehashing(d) {
+	//若处于RDB/AOF(dict_can_resize设置为false)或渐进式哈希,则说明正处于再哈希状态,禁止本次的缩容操作
+	if !dict_can_resize || dictIsRehashing(d) {
 		return DICT_ERR
 	}
 	//获取数组0,即当前
@@ -634,4 +635,12 @@ func dictScan(d *dict,
 	}
 
 	return v
+}
+
+func dictEnableResize() {
+	dict_can_resize = true
+}
+
+func dictDisableResize() {
+	dict_can_resize = false
 }
