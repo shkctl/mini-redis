@@ -19,6 +19,11 @@ func lookupKeyWriteOrReply(c *redisClient, key *robj, reply *string) *robj {
 	return o
 }
 
+/* Lookup a key for write operations, and as a side effect, if needed, expires
+ * the key if its TTL is reached.
+ *
+ * Returns the linked value object if the key exists or NULL if the key
+ * does not exist in the specified DB. */
 func lookupKeyWrite(db *redisDb, key *robj) *robj {
 	//check if the key has expired, and if so, delete it.
 	expireIfNeeded(db, key)

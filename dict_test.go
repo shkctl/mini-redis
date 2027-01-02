@@ -151,6 +151,45 @@ func TestDictDelete(t *testing.T) {
 
 }
 
+func TestDictDeleteDuringShrink(t *testing.T) {
+	d := dictCreate(&dbDictType, nil)
+	if dictExpand(d, 128) != DICT_OK {
+		t.Fatal("初始化旧表失败")
+	}
+
+	// 两个键在旧表中都映射到 42 号桶。缩容时 94 仍在旧表，221 插入新表的链表头。
+	kept, removed := "94", "221"
+	if dictAdd(d, createStringObject(&kept, len(kept)), nil) != DICT_OK {
+		t.Fatal("插入旧表失败")
+	}
+	if dictResize(d) != DICT_OK {
+		t.Fatal("启动缩容失败")
+	}
+	key := createStringObject(&removed, len(removed))
+	if dictAdd(d, key, nil) != DICT_OK {
+		t.Fatalf("缩容期间插入键 %s 失败", removed)
+	}
+	if dictDelete(d, key) != DICT_OK {
+		t.Fatalf("缩容期间删除键 %s 失败", removed)
+	}
+
+	idx := dictSdsHash(removed) & d.ht[0].sizemask
+	if !dictIsRehashing(d) || (*d.ht[0].table)[idx] == nil {
+		t.Fatal("未覆盖旧桶非空、跨表删除新桶头节点的场景")
+	}
+	if dictFind(d, removed) != nil {
+		t.Fatalf("删除成功后仍能查到键 %s", removed)
+	}
+
+	dictRehash(d, int(d.ht[0].size))
+	if dictIsRehashing(d) {
+		t.Fatal("缩容未完成")
+	}
+	if dictSize(d) != 1 || dictFind(d, kept) == nil || dictFind(d, removed) != nil {
+		t.Fatalf("缩容完成后应只保留键 %s", kept)
+	}
+}
+
 func printEntry(entries *dictEntry) {
 	fmt.Println("printEntry")
 	for entries != nil {
@@ -220,12 +259,32 @@ func TestDictReSize(t *testing.T) {
 		d.ht[1].table != nil {
 		log.Fatal("dict rehash step error")
 	}
-	expectSize := _dictNextPower(d.ht[0].used)
-	//执行缩容
-	dictResize(d)
-	//查看缩容后的ht[1]数组容量是否为16
-	if d.ht[1].size != expectSize {
-		log.Fatalf("dictResize error expect rehash size:%d expectSize:%d", d.ht[1].size, expectSize)
+	// 执行缩容
+	if dictResize(d) != DICT_OK {
+		t.Fatal("启动缩容失败")
 	}
 
+	// 剩余10个元素，预期新表容量为16
+	if got := d.ht[1].size; got != 16 {
+		t.Fatalf("ht[1] 的桶数为 %d，期望 16", got)
+	}
+
+	// 推进渐进式再哈希，限制执行次数以防死循环
+	for left := d.ht[0].size; left > 0 && dictIsRehashing(d); left-- {
+		dictRehash(d, 1)
+	}
+
+	// 验证缩容完成后的字典状态
+	if dictIsRehashing(d) || d.ht[0].size != 16 ||
+		d.ht[0].used != 10 || d.ht[1].table != nil {
+		t.Fatal("缩容后两张表的状态不符合预期")
+	}
+
+	// 验证删除的90个元素和保留的10个元素
+	for i := 0; i < 100; i++ {
+		found := dictFind(d, strconv.Itoa(i)) != nil
+		if found != (i >= 90) {
+			t.Fatalf("缩容后 key %d 的存在状态不符合预期", i)
+		}
+	}
 }

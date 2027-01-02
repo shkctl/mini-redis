@@ -157,3 +157,36 @@ func getLongLongFromObjectOrReply(c *redisClient, expire string, target *int64, 
 	*target = value
 	return REDIS_OK
 }
+
+func isObjectRepresentableAsLongLong(o *robj, llval *int64) int {
+	if o.encoding == OBJ_ENCODING_INT {
+		num := (*o.ptr).(int64)
+		llval = &num
+		return C_OK
+	}
+	num, err := strconv.ParseInt((*o.ptr).(string), 10, 64)
+	if err != nil {
+		return C_ERR
+	}
+	llval = &num
+	return C_OK
+}
+
+func createIntsetObject() *robj {
+	is := intsetNew()
+	i := interface{}(is)
+	o := createObject(OBJ_SET, &i)
+
+	o.encoding = OBJ_ENCODING_INT
+
+	return o
+
+}
+
+func createSetObject() *robj {
+	set := dictCreate(&setDictType, nil)
+	d := interface{}(set)
+	o := createObject(OBJ_SET, &d)
+	o.encoding = OBJ_ENCODING_HT
+	return o
+}

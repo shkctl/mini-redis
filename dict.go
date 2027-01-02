@@ -190,9 +190,9 @@ func dictGenericDelete(d *dict, k *robj, nofree int) int {
 	//哈希定位bucket
 	key := (*k.ptr).(string)
 	h := dictGenHashFunction(key, len(key))
-	var preDe *dictEntry
 
 	for i := 0; i < 2; i++ {
+		var preDe *dictEntry
 		idx := h & d.ht[i].sizemask
 		he := (*(d.ht[i].table))[idx]
 		//遍历链表直到找到这个key
@@ -475,7 +475,7 @@ func htNeedsResize(d *dict) bool {
 }
 
 func dictResize(d *dict) int {
-	//若处于RDB/AOF(dict_can_resize设置为false)或渐进式哈希,则说明正处于再哈希状态,禁止本次的缩容操作
+	// 禁止调整容量或正在执行渐进式再哈希时，暂缓本次缩容
 	if !dict_can_resize || dictIsRehashing(d) {
 		return DICT_ERR
 	}

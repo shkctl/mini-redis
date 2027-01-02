@@ -81,6 +81,7 @@ const (
 	SLOWLOG_ENTRY_MAX_STRING               = 128   // 最大参数字符串长度
 	CONFIG_DEFAULT_SLOWLOG_LOG_SLOWER_THAN = 10000 // 默认阈值10毫秒
 	CONFIG_DEFAULT_SLOWLOG_MAX_LEN         = 128   // 默认最多128条
+	OBJ_SET_MAX_INTSET_ENTRIES             = 512
 )
 
 type redisServer struct {
@@ -105,6 +106,8 @@ type redisServer struct {
 	slowlogEntryId       int64 // 全局递增ID，参考: slowlog_entry_id
 	slowlogLogSlowerThan int64 // 阈值（微秒），参考: slowlog_log_slower_than
 	slowlogMaxLen        int64 // 最大记录数，参考: slowlog_max_len
+
+	set_max_intset_entries int
 }
 
 type robj = redisObject
@@ -188,6 +191,7 @@ func loadServerConfig() {
 	// 先设置默认值
 	server.slowlogLogSlowerThan = CONFIG_DEFAULT_SLOWLOG_LOG_SLOWER_THAN
 	server.slowlogMaxLen = CONFIG_DEFAULT_SLOWLOG_MAX_LEN
+	server.set_max_intset_entries = OBJ_SET_MAX_INTSET_ENTRIES
 
 	// 尝试从配置文件读取
 	configFile := "redis.conf"
