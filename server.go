@@ -110,6 +110,7 @@ func saddCommand(c *redisClient) {
 
 	if set == nil {
 		set = setTypeCreate(c.argv[2])
+		dbAdd(c.db, c.argv[1], set)
 	} else if set.robjType != OBJ_SET {
 
 		addReply(c, shared.wrongtypeerr)

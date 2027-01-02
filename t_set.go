@@ -15,8 +15,8 @@ func setTypeSize(subject *robj) uint64 {
 		d := (*subject.ptr).(dict)
 		return dictSize(&d)
 	} else if subject.encoding == OBJ_ENCODING_INTSET {
-		is := (*subject.ptr).(intset)
-		return uint64(intsetLen(&is))
+		is := (*subject.ptr).(*intset)
+		return uint64(intsetLen(is))
 	}
 
 	log.Panic("Unknown set encoding")
