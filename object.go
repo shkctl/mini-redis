@@ -161,14 +161,18 @@ func getLongLongFromObjectOrReply(c *redisClient, expire string, target *int64, 
 func isObjectRepresentableAsLongLong(o *robj, llval *int64) int {
 	if o.encoding == OBJ_ENCODING_INT {
 		num := (*o.ptr).(int64)
-		llval = &num
+		if llval != nil {
+			*llval = num
+		}
 		return C_OK
 	}
 	num, err := strconv.ParseInt((*o.ptr).(string), 10, 64)
 	if err != nil {
 		return C_ERR
 	}
-	llval = &num
+	if llval != nil {
+		*llval = num
+	}
 	return C_OK
 }
 
@@ -177,7 +181,7 @@ func createIntsetObject() *robj {
 	i := interface{}(is)
 	o := createObject(OBJ_SET, &i)
 
-	o.encoding = OBJ_ENCODING_INT
+	o.encoding = OBJ_ENCODING_INTSET
 
 	return o
 

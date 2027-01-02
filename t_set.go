@@ -53,16 +53,16 @@ func setTypeAdd(subobject *robj, value *robj) bool {
 			return true
 		}
 	} else if subobject.encoding == OBJ_ENCODING_INTSET {
-		var llval *int64
+		var llval int64
 
-		if isObjectRepresentableAsLongLong(value, llval) == C_OK {
+		if isObjectRepresentableAsLongLong(value, &llval) == C_OK {
 
-			var success *bool
-			is := (*subobject.ptr).(intset)
-			intsetAdd(&is, *llval, success)
+			success := false
+			is := (*subobject.ptr).(*intset)
+			intsetAdd(is, llval, &success)
 
-			if *success {
-				if intsetLen(&is) > server.set_max_intset_entries {
+			if success {
+				if intsetLen(is) > server.set_max_intset_entries {
 					setTypeConvert(subobject, OBJ_ENCODING_HT)
 				}
 			}

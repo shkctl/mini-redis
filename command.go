@@ -44,11 +44,11 @@ var redisCommandTable = []redisCommand{
 	// arity: -2 表示至少2个参数（SLOWLOG + 子命令），参数数量不固定
 	{name: "SLOWLOG", proc: slowlogCommand, arity: -2, sflag: "a", flag: 0},
 	{name: "SCARD", proc: scardCommand, arity: 2, sflag: "rF", flag: 0},
-	{name: "sadd", proc: saddCommand, arity: -3, sflag: "wF", flag: 0},
+	{name: "SADD", proc: saddCommand, arity: -3, sflag: "wF", flag: 0},
 	// {"sismember",sismemberCommand,3,"rF",0,NULL,1,1,1,0,0},
-	{name: "sismember", proc: sismemberCommand, arity: 3, sflag: "rF", flag: 0},
+	{name: "SISMEMBER", proc: sismemberCommand, arity: 3, sflag: "rF", flag: 0},
 	// {"srem",sremCommand,-3,"wF",0,NULL,1,1,1,0,0},
-	{name: "srem", proc: sremCommand, arity: -3, sflag: "wF", flag: 0},
+	{name: "SREM", proc: sremCommand, arity: -3, sflag: "wF", flag: 0},
 }
 var shared sharedObjectsStruct
 

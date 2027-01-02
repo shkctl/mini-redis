@@ -109,7 +109,7 @@ func saddCommand(c *redisClient) {
 	set := lookupKeyWrite(c.db, c.argv[1])
 
 	if set == nil {
-		set = setTypeCreate(c.argv[0])
+		set = setTypeCreate(c.argv[2])
 	} else if set.robjType != OBJ_SET {
 
 		addReply(c, shared.wrongtypeerr)
