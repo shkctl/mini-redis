@@ -1,6 +1,9 @@
 package main
 
-import "log"
+import (
+	"log"
+	"strconv"
+)
 
 func setTypeCreate(value *robj) *robj {
 	if isObjectRepresentableAsLongLong(value, nil) == C_OK {
@@ -12,8 +15,8 @@ func setTypeCreate(value *robj) *robj {
 func setTypeSize(subject *robj) uint64 {
 
 	if subject.encoding == OBJ_ENCODING_HT {
-		d := (*subject.ptr).(dict)
-		return dictSize(&d)
+		d := (*subject.ptr).(*dict)
+		return dictSize(d)
 	} else if subject.encoding == OBJ_ENCODING_INTSET {
 		is := (*subject.ptr).(*intset)
 		return uint64(intsetLen(is))
@@ -30,13 +33,13 @@ func setTypeConvert(o *robj, enc int) {
 	}
 	ptr := interface{}(o)
 	d := dictCreate(&setDictType, &ptr)
-	is := (*o.ptr).(intset)
+	is := (*o.ptr).(*intset)
 
-	intsetLength := intsetLen(&is)
+	intsetLength := intsetLen(is)
 	dictExpand(d, uint64(intsetLength))
 
 	for i := 0; i < intsetLength; i++ {
-		num := _intsetGetEncoded(&is, i, is.encoding)
+		num := _intsetGetEncoded(is, i, is.encoding)
 		dictAdd(d, createStringObjectFromLongLong(num), nil)
 	}
 
@@ -84,14 +87,16 @@ func setTypeAdd(subobject *robj, value *robj) bool {
 func setTypeIsMember(o *robj, value *robj) bool {
 
 	if o.encoding == OBJ_ENCODING_HT {
-		d := (*o.ptr).(dict)
+		d := (*o.ptr).(*dict)
 		k := (*value.ptr).(string)
-		return dictFind(&d, k) != nil
+		return dictFind(d, k) != nil
 	} else if o.encoding == OBJ_ENCODING_INTSET {
-		is := (*o.ptr).(intset)
-		number := (*value.ptr).(int64)
+		is := (*o.ptr).(*intset)
+		s := (*value.ptr).(string)
 
-		return intsetFind(&is, number)
+		number, _ := strconv.ParseInt(s, 10, 64)
+
+		return intsetFind(is, number)
 
 	}
 

@@ -132,13 +132,13 @@ func saddCommand(c *redisClient) {
 // setTypeIsMember
 func sismemberCommand(c *redisClient) {
 
-	set := lookupKeyReadOrReply(c, c.argv[0], shared.czero)
+	set := lookupKeyReadOrReply(c, c.argv[1], shared.czero)
 
 	if set == nil || checkType(c, set, OBJ_SET) {
 		return
 	}
 
-	if setTypeIsMember(set, c.argv[1]) {
+	if setTypeIsMember(set, c.argv[2]) {
 		addReply(c, shared.cone)
 	} else {
 		addReply(c, shared.czero)

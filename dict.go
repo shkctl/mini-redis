@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"strconv"
 )
 
 const dict_hash_function_seed = 5381
@@ -297,7 +298,13 @@ func _dictKeyIndex(d *dict, key *robj) int {
 	}
 
 	//计算索引位置
-	h := d.dType.hashFunction((*key.ptr).(string))
+	var h int
+	if isObjectRepresentableAsLongLong(key, nil) == C_OK {
+		str := strconv.FormatInt((*key.ptr).(int64), 10)
+		h = d.dType.hashFunction(str)
+	} else {
+		h = d.dType.hashFunction((*key.ptr).(string))
+	}
 
 	//基于索引定位key
 	for i := 0; i < 2; i++ {
