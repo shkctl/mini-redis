@@ -147,7 +147,7 @@ func sismemberCommand(c *redisClient) {
 }
 
 func sremCommand(c *redisClient) {
-	set := lookupKeyWriteOrReply(c, c.argv[0], shared.czero)
+	set := lookupKeyWriteOrReply(c, c.argv[1], shared.czero)
 	if set == nil {
 		return
 	}

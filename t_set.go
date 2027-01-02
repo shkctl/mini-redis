@@ -107,27 +107,25 @@ func setTypeIsMember(o *robj, value *robj) bool {
 
 func setTypeRemove(o *robj, value *robj) bool {
 	if o.encoding == OBJ_ENCODING_HT {
-		d := (*o.ptr).(dict)
-		if dictDelete(&d, value) == DICT_OK {
-			if htNeedsResize(&d) {
-				dictResize(&d)
+		d := (*o.ptr).(*dict)
+		if dictDelete(d, value) == DICT_OK {
+			if htNeedsResize(d) {
+				dictResize(d)
 			}
 
 			return true
 		}
 	} else if o.encoding == OBJ_ENCODING_INTSET {
-		var llval *int64
-		if isObjectRepresentableAsLongLong(value, llval) == C_OK {
-			is := (*o.ptr).(intset)
-			var success *bool
-			intsetRemove(&is, *llval, success)
+		var llval int64
+		if isObjectRepresentableAsLongLong(value, &llval) == C_OK {
+			is := (*o.ptr).(*intset)
+			success := false
+			intsetRemove(is, llval, &success)
 
-			if *success == true {
-				return true
-			}
+			return success
 		}
 	} else {
-
+		log.Panic("Unknown set encoding")
 	}
 
 	return false

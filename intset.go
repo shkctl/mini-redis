@@ -292,6 +292,7 @@ func intsetRemove(is *intset, value int64, success *bool) *intset {
 	if intsetSearch(is, value, &pos) {
 		intsetMoveTail(is, pos+1, pos)
 		is.length = is.length - 1
+		*success = true
 		return is
 	}
 

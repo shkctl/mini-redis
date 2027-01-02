@@ -189,8 +189,20 @@ func dictGenericDelete(d *dict, k *robj, nofree int) int {
 		_dictRehashStep(d)
 	}
 	//哈希定位bucket
-	key := (*k.ptr).(string)
-	h := dictGenHashFunction(key, len(key))
+	var h int
+	var key string
+	isNum := false
+	if isObjectRepresentableAsLongLong(k, nil) == C_OK {
+		n := (*k.ptr).(int64)
+		str := strconv.FormatInt(n, 10)
+		h = dictGenHashFunction(str, len(str))
+		key = str
+
+		isNum = true
+	} else {
+		key = (*k.ptr).(string)
+		h = dictGenHashFunction(key, len(key))
+	}
 
 	for i := 0; i < 2; i++ {
 		var preDe *dictEntry
@@ -198,7 +210,15 @@ func dictGenericDelete(d *dict, k *robj, nofree int) int {
 		he := (*(d.ht[i].table))[idx]
 		//遍历链表直到找到这个key
 		for he != nil {
-			if (*he.key.ptr).(string) == key {
+
+			isKeyEquals := false
+
+			if isNum {
+				isKeyEquals = strconv.FormatInt((*he.key.ptr).(int64), 10) == key
+			} else {
+				isKeyEquals = (*he.key.ptr).(string) == key
+			}
+			if isKeyEquals {
 				//如果preDe非空则说明被删除元素he在中间,则将he前驱指向he后继
 				if preDe != nil {
 					preDe.next = he.next
